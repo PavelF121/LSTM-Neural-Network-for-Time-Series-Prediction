@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ─── WhatsApp ────────────────────────────────────────────────────────────────
+
+model WhatsAppSession {
+  id          String   @id @default(cuid())
+  sessionData String
+  updatedAt   DateTime @updatedAt
+}
+
+model WhatsAppGroup {
+  id        String   @id
+  name      String
+  isTracked Boolean  @default(false)
+  games     Game[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Game {
+  id               String        @id @default(cuid())
+  groupId          String
+  group            WhatsAppGroup @relation(fields: [groupId], references: [id])
+  messageId        String        @unique
+  rawMessage       String
+  parsedDate       DateTime?
+  parsedVenue      String?
+  parsedCourt      String?
+  parsedMaxPlayers Int?
+  confirmedPlayers Int           @default(0)
+  status           GameStatus    @default(ANNOUNCED)
+  rsvps            GameRsvp[]
+  createdAt        DateTime      @default(now())
+}
+
+enum GameStatus {
+  ANNOUNCED
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model GameRsvp {
+  id        String     @id @default(cuid())
+  gameId    String
+  game      Game       @relation(fields: [gameId], references: [id])
+  userId    String     @default("local-user")
+  response  RsvpStatus
+  replySent Boolean    @default(false)
+  replyText String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([gameId, userId])
+}
+
+enum RsvpStatus {
+  YES
+  NO
+  MAYBE
+}
+
+// ─── Courts ──────────────────────────────────────────────────────────────────
+
+model Venue {
+  id         String      @id @default(cuid())
+  name       String
+  source     VenueSource
+  externalId String?
+  address    String?
+  slots      CourtSlot[]
+  createdAt  DateTime    @default(now())
+}
+
+enum VenueSource {
+  PLAYTOMIC
+  POP_PADEL
+  PRIME_PADEL
+}
+
+model CourtSlot {
+  id          String   @id @default(cuid())
+  venueId     String
+  venue       Venue    @relation(fields: [venueId], references: [id])
+  courtName   String
+  startTime   DateTime
+  endTime     DateTime
+  priceAmount Float?
+  currency    String   @default("SGD")
+  isAvailable Boolean  @default(true)
+  bookingUrl  String?
+  scrapedAt   DateTime @default(now())
+
+  @@unique([venueId, courtName, startTime])
+  @@index([startTime])
+  @@index([isAvailable])
+}
+
+// ─── Tournaments ─────────────────────────────────────────────────────────────
+
+model Tournament {
+  id                   String             @id @default(cuid())
+  source               TournamentSource
+  externalId           String?
+  name                 String
+  location             String?
+  country              String?
+  startDate            DateTime
+  endDate              DateTime
+  category             String?
+  registrationDeadline DateTime?
+  registrationUrl      String?
+  status               TournamentStatus   @default(UPCOMING)
+  myStatus             MyTournamentStatus @default(NOT_REGISTERED)
+  scrapedAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@unique([source, externalId])
+  @@index([startDate])
+}
+
+enum TournamentSource {
+  APPT
+  FIP
+  MANUAL
+}
+
+enum TournamentStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum MyTournamentStatus {
+  NOT_REGISTERED
+  APPLIED
+  REGISTERED
+  WITHDRAWN
+}
+
+// ─── Push Notifications ──────────────────────────────────────────────────────
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
+
+model NotificationLog {
+  id      String   @id @default(cuid())
+  type    String
+  title   String
+  body    String
+  sentAt  DateTime @default(now())
+  success Boolean
+}
